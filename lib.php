@@ -328,6 +328,7 @@ function facetoface_add_instance($facetoface) {
     facetoface_fix_settings($facetoface);
     if ($facetoface->id = $DB->insert_record('facetoface', $facetoface)) {
         facetoface_grade_item_update($facetoface);
+        \mod_facetoface\local\commerce\integration::sync_activity($facetoface->id);
     }
 
     // Update any calendar entries.
@@ -355,6 +356,7 @@ function facetoface_update_instance($facetoface, $instanceflag = true) {
     facetoface_fix_settings($facetoface);
     if ($return = $DB->update_record('facetoface', $facetoface)) {
         facetoface_grade_item_update($facetoface);
+        \mod_facetoface\local\commerce\integration::sync_activity($facetoface->id);
 
         // Update any calendar entries.
         if ($sessions = facetoface_get_sessions($facetoface->id)) {
@@ -411,9 +413,9 @@ function facetoface_delete_instance($id) {
         "sessionid in (SELECT id FROM {facetoface_sessions} WHERE facetoface = ?)",
         [$facetoface->id]
     );
-    \mod_facetoface\local\commerce\holds::release_sessions(
-        $DB->get_fieldset_select('facetoface_sessions', 'id', 'facetoface = ?', [$facetoface->id])
-    );
+    $sessionids = $DB->get_fieldset_select('facetoface_sessions', 'id', 'facetoface = ?', [$facetoface->id]);
+    \mod_facetoface\local\commerce\holds::release_sessions($sessionids);
+    \mod_facetoface\local\commerce\integration::activity_deleted($facetoface->id, $sessionids);
     $DB->delete_records('facetoface_sessions', ['facetoface' => $facetoface->id]);
     $DB->delete_records('facetoface', ['id' => $facetoface->id]);
     $DB->delete_records('event', ['modulename' => 'facetoface', 'instance' => $facetoface->id]); // Course events.
@@ -493,6 +495,8 @@ function facetoface_add_session($session, $sessiondates) {
     $session->sessiondates = $sessiondates;
     facetoface_update_calendar_entries($session);
 
+    \mod_facetoface\local\commerce\integration::sync_session($session->id);
+
     return $session->id;
 }
 
@@ -526,6 +530,7 @@ function facetoface_update_session($session, $sessiondates) {
     // Update any calendar entries.
     $session->sessiondates = $sessiondates;
     facetoface_update_calendar_entries($session);
+    \mod_facetoface\local\commerce\integration::sync_session($session->id);
     $transaction->allow_commit();
 
     return facetoface_update_attendees($session);
@@ -753,6 +758,7 @@ function facetoface_delete_session($session) {
     );
     $DB->delete_records('facetoface_signups', ['sessionid' => $session->id]);
     \mod_facetoface\local\commerce\holds::release_sessions([$session->id]);
+    \mod_facetoface\local\commerce\integration::session_deleted($session->id);
     $transaction->allow_commit();
 
     return true;

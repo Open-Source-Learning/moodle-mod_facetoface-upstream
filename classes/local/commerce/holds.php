@@ -139,14 +139,21 @@ class holds {
     }
 
     /**
-     * Release every place held for a hold key, in any session.
+     * Release the places held for a hold key in the given sessions.
      *
+     * @param int[] $sessionids The sessions.
      * @param int $holdkey The hold key.
      */
-    public static function release_hold_key(int $holdkey): void {
+    public static function release_sessions_for_hold_key(array $sessionids, int $holdkey): void {
         global $DB;
 
-        $DB->delete_records(self::TABLE, ['holdkey' => $holdkey]);
+        if (empty($sessionids)) {
+            return;
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($sessionids, SQL_PARAMS_NAMED);
+        $params['holdkey'] = $holdkey;
+        $DB->delete_records_select(self::TABLE, "holdkey = :holdkey AND sessionid $insql", $params);
     }
 
     /**
