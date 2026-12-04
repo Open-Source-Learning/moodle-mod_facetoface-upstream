@@ -77,6 +77,7 @@ final class generator_test extends \advanced_testcase {
             'signuptype' => '0',
             'multiplesignupmethod' => '0',
             'completionattendance' => '0',
+            'ecommerceenabled' => '0',
             'cmid' => (int) $cm->id,
         ];
         $this->assertSame($expected, (array) $facetoface);
