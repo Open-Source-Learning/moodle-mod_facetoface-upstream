@@ -1,0 +1,126 @@
+# Runs the plugin's tests with the optional local_commerce integration installed.
+#
+# local_commerce and the plugins it relies on live in private Open Source Learning repositories, so this
+# workflow needs a PLUGIN_CI_TOKEN secret that can read them. Without the secret the job is skipped, and
+# the commerce tests are skipped by the main ci workflow instead.
+name: ci-commerce
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check-token:
+    name: Check for the plugin token
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        env:
+          PLUGIN_CI_TOKEN: ${{ secrets.PLUGIN_CI_TOKEN }}
+        run: |
+          if [ -n "$PLUGIN_CI_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PLUGIN_CI_TOKEN is not set, so the local_commerce tests will not run."
+          fi
+
+  test:
+    name: local_commerce (${{ matrix.moodle-branch }}, PHP ${{ matrix.php }}, ${{ matrix.database }})
+    needs: check-token
+    if: needs.check-token.outputs.available == 'true'
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: ${{ matrix.database == 'pgsql' && 'postgres:16' || '' }}
+        env:
+          POSTGRES_USER: 'postgres'
+          POSTGRES_HOST_AUTH_METHOD: 'trust'
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
+
+      mariadb:
+        image: ${{ matrix.database == 'mariadb' && 'mariadb:10.11' || '' }}
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+          MYSQL_CHARACTER_SET_SERVER: 'utf8mb4'
+          MYSQL_COLLATION_SERVER: 'utf8mb4_unicode_ci'
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval 10s --health-timeout 5s --health-retries 3
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # local_commerce needs Moodle 4.5 or later.
+        include:
+          - moodle-branch: 'MOODLE_405_STABLE'
+            php: '8.1'
+            database: 'pgsql'
+          - moodle-branch: 'MOODLE_405_STABLE'
+            php: '8.3'
+            database: 'mariadb'
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+          persist-credentials: false
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo $(cd ci/bin; pwd) >> $GITHUB_PATH
+          echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+          sudo locale-gen en_AU.UTF-8
+          echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
+
+      - name: Add local_commerce and the plugins it relies on
+        env:
+          PLUGIN_CI_TOKEN: ${{ secrets.PLUGIN_CI_TOKEN }}
+        run: |
+          for repo in moodle-local_commerce moodle-local_vouchers moodle-enrol_vouchers moodle-enrol_commerce \
+              moodle-availability_commerce moodle-availability_otherenrolled moodle-local_sitesubscription \
+              moodle-local_commercechoice; do
+            echo "Adding ${repo}"
+            moodle-plugin-ci add-plugin \
+              --clone "https://x-access-token:${PLUGIN_CI_TOKEN}@github.com/Open-Source-Learning/${repo}.git" \
+              --branch main_45
+          done
+
+      - name: Install moodle-plugin-ci
+        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
+        env:
+          DB: ${{ matrix.database }}
+          MOODLE_BRANCH: ${{ matrix.moodle-branch }}
+
+      - name: PHPUnit tests
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci phpunit --fail-on-warning
+
+      - name: Behat features
+        id: behat
+        if: ${{ !cancelled() }}
+        run: moodle-plugin-ci behat --profile chrome
+
+      - name: Upload Behat faildump
+        if: ${{ failure() && steps.behat.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Behat faildump (${{ join(matrix.*, ', ') }})
+          path: ${{ github.workspace }}/moodledata/behat_dump
+          retention-days: 7
+          if-no-files-found: ignore

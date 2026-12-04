@@ -31,6 +31,20 @@ Installation
 3- (Optional) Change the default options in the activity modules
    configuration.
 
+Selling places (optional)
+-------------------------
+
+If the local_commerce plugin from Open Source Learning is installed, places
+in sessions can be sold. An "Enable e-commerce" setting appears on sessions,
+and an "Enable e-commerce (all sessions)" setting on activities; a session or
+activity with it enabled can be added to a local_commerce product. People then
+pay for a place when they sign up, or buy one from the product catalogue.
+Places are held while the checkout is in progress. People with the
+mod/facetoface:ignorecommerce capability can sign up without paying.
+
+local_commerce is not required: without it none of this is shown and the
+activity works as usual.
+
 Changes
 --------
 

@@ -125,6 +125,8 @@ class create_session extends external_api {
         $session->timecreated = time();
         $session->timemodified = $session->timecreated;
         $session->visible = 1;
+        // Sessions created through the web service are not sold through local_commerce.
+        $session->ecommerceenabled = 0;
 
         $fields = ['capacity', 'allowoverbook', 'details', 'datetimeknown', 'duration', 'normalcost',
                    'discountcost', 'allowcancellations'];

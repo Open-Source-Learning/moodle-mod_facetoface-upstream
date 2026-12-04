@@ -143,6 +143,11 @@ class mod_facetoface_session_form extends moodleform {
         $mform->addElement('checkbox', 'allowoverbook', get_string('allowoverbook', 'facetoface'));
         $mform->addHelpButton('allowoverbook', 'allowoverbook', 'facetoface');
 
+        if (\mod_facetoface\local\commerce\integration::is_installed()) {
+            $mform->addElement('advcheckbox', 'ecommerceenabled', get_string('ecommerceenabled', 'facetoface'));
+            $mform->addHelpButton('ecommerceenabled', 'ecommerceenabled', 'facetoface');
+        }
+
         $mform->addElement('text', 'duration', get_string('duration', 'facetoface'), 'size="5"');
         $mform->setType('duration', PARAM_TEXT);
         $mform->addHelpButton('duration', 'duration', 'facetoface');
