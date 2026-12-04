@@ -88,7 +88,17 @@ if (get_config('facetoface', 'addchangemanageremail')) {
 
 $showdiscountcode = ($session->discountcost > 0);
 
-$mform = new mod_facetoface_signup_form(null, compact('s', 'backtoallsessions', 'manageremail', 'showdiscountcode'));
+// Places in sessions sold through local_commerce must be bought rather than signed up for.
+$requirespurchase = \mod_facetoface\local\commerce\integration::signup_requires_purchase($session, $facetoface, $contextmodule);
+$price = null;
+if ($requirespurchase) {
+    $price = \mod_facetoface\local\commerce\integration::get_price($session, $facetoface, $USER->id);
+}
+
+$mform = new mod_facetoface_signup_form(
+    null,
+    compact('s', 'backtoallsessions', 'manageremail', 'showdiscountcode', 'requirespurchase')
+);
 if ($mform->is_cancelled()) {
     redirect($returnurl);
 }
@@ -133,6 +143,12 @@ if ($fromform = $mform->get_data()) { // Form submitted.
         $message = get_string('bookingcompleted', 'facetoface');
 
         foreach (facetoface_get_future_sessions($facetoface->id) as $session) {
+            if (\mod_facetoface\local\commerce\integration::signup_requires_purchase($session, $facetoface, $contextmodule)) {
+                $error .= html_writer::empty_tag('br') . html_writer::empty_tag('br')
+                    . get_string('commercebulksignupskipped', 'facetoface');
+                continue;
+            }
+
             if (!facetoface_session_has_capacity($session, $context) && (!$session->allowoverbook)) {
                 $error = html_writer::empty_tag('br') . html_writer::empty_tag('br') . get_string('somesessionsfull', 'facetoface');
                 continue;
@@ -191,8 +207,26 @@ if ($fromform = $mform->get_data()) { // Form submitted.
         throw new moodle_exception('alreadysignedup', 'facetoface', $returnurl);
     } else if (facetoface_manager_needed($facetoface) && !facetoface_get_manageremail($USER->id)) {
         throw new moodle_exception('error:manageremailaddressmissing', 'facetoface', $returnurl);
-    } else if (!facetoface_enrol_user($context, $course->id, $USER->id)) {
+    } else if (!$requirespurchase && !facetoface_enrol_user($context, $course->id, $USER->id)) {
         throw new moodle_exception('You cannot be enrolled to this course.');
+    }
+
+    if ($requirespurchase) {
+        if (empty($price)) {
+            redirect($returnurl, get_string('commercenopricefound', 'facetoface'));
+        }
+
+        // Hand over to local_commerce, which books the place once it has been paid for.
+        $SESSION->wantsurl = $returnurl;
+        $PAGE->get_renderer('local_commerce')->instantredirect(
+            $price,
+            [\mod_facetoface\local\commerce\integration::session_param_name($facetoface->id) => $session->id]
+        );
+
+        echo $OUTPUT->header();
+        echo $OUTPUT->notification(get_string('redirectingforpayment', 'local_commerce'), \core\output\notification::NOTIFY_INFO);
+        echo $OUTPUT->footer($course);
+        exit;
     }
 
     if (
@@ -277,6 +311,14 @@ if (!$isbulksignup && $session->datetimeknown && facetoface_has_session_started(
 
 if (!$isbulksignup && !$signedup && !facetoface_session_has_capacity($session, $context) && (!$session->allowoverbook)) {
     throw new moodle_exception('sessionisfull', 'facetoface', $returnurl);
+}
+
+if (!$isbulksignup && !$signedup && $requirespurchase && empty($price)) {
+    echo $OUTPUT->notification(get_string('commercenopricefound', 'facetoface'), \core\output\notification::NOTIFY_WARNING);
+    echo html_writer::link($returnurl, get_string('goback', 'facetoface'), ['title' => get_string('goback', 'facetoface')]);
+    echo $OUTPUT->box_end();
+    echo $OUTPUT->footer($course);
+    exit;
 }
 
 if (!$isbulksignup) {

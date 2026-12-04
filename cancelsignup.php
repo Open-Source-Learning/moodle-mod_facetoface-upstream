@@ -79,7 +79,11 @@ if ($backtoallsessions) {
     $returnurl = "$CFG->wwwroot/mod/facetoface/view.php?f=$backtoallsessions";
 }
 
-$mform = new mod_facetoface_cancelsignup_form(null, compact('s', 'f', 'backtoallsessions'));
+// Places sold through local_commerce are not refunded automatically, so tell people how to get their money back.
+$showrefundnotice = \mod_facetoface\local\commerce\integration::is_installed()
+    && (!empty($facetoface->ecommerceenabled) || !empty($session->ecommerceenabled));
+
+$mform = new mod_facetoface_cancelsignup_form(null, compact('s', 'f', 'backtoallsessions', 'showrefundnotice'));
 if ($mform->is_cancelled()) {
     redirect($returnurl);
 }

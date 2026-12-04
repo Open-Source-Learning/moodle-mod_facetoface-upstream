@@ -198,6 +198,9 @@ if ($fromform = $mform->get_data()) { // Form submitted.
     if (has_capability('mod/facetoface:configurecancellation', $context)) {
         $todb->allowcancellations = $fromform->allowcancellations;
     }
+    if (isset($fromform->ecommerceenabled)) {
+        $todb->ecommerceenabled = $fromform->ecommerceenabled;
+    }
 
     $sessionid = null;
     $transaction = $DB->start_delegated_transaction();
@@ -328,6 +331,7 @@ if ($fromform = $mform->get_data()) { // Form submitted.
     if (has_capability('mod/facetoface:configurecancellation', $context)) {
         $toform->allowcancellations = $session->allowcancellations;
     }
+    $toform->ecommerceenabled = $session->ecommerceenabled;
 
     if ($session->sessiondates) {
         $i = 0;

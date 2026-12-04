@@ -107,6 +107,11 @@ class mod_facetoface_mod_form extends moodleform_mod {
         $mform->addHelpButton('multiplesignupmethod', 'multiplesignupmethod', 'facetoface');
         $mform->hideIf('multiplesignupmethod', 'signuptype', 'eq', MOD_FACETOFACE_SIGNUP_SINGLE);
 
+        if (\mod_facetoface\local\commerce\integration::is_installed()) {
+            $mform->addElement('advcheckbox', 'ecommerceenabled', get_string('ecommerceenabled_activity', 'facetoface'));
+            $mform->addHelpButton('ecommerceenabled', 'ecommerceenabled_activity', 'facetoface');
+        }
+
         $mform->addElement('header', 'calendaroptions', get_string('calendaroptions', 'facetoface'));
 
         $calendaroptions = [

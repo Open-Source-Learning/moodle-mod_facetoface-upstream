@@ -77,7 +77,8 @@ class mod_facetoface_signup_form extends moodleform {
         $mform->addRule('notificationtype', null, 'required', null, 'client');
         $mform->setDefault('notificationtype', 0);
 
-        $this->add_action_buttons(true, get_string('signup', 'facetoface'));
+        $signupstring = empty($this->_customdata['requirespurchase']) ? 'signup' : 'signupandpay';
+        $this->add_action_buttons(true, get_string($signupstring, 'facetoface'));
     }
 
     /**

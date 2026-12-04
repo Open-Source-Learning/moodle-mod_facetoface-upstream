@@ -93,6 +93,7 @@ $string['changemanageremailaddress'] = 'Change manager email address';
 $string['changemanageremailinstruction'] = 'Please enter the email address for your current manager below.';
 $string['clearall'] = 'Clear all';
 $string['closed'] = 'Closed';
+$string['commercebulksignupskipped'] = 'Places in some sessions must be bought, so you have not been signed up for them.';
 $string['commercenocapacity'] = 'There are not enough places left in this session.';
 $string['commercenopricefound'] = 'Places in this session are sold online, but no price has been set up yet. Please try again later.';
 $string['commercerefund'] = 'If you paid for this booking, please get in touch to arrange a refund.';

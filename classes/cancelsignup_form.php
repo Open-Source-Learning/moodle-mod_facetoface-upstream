@@ -64,6 +64,10 @@ class mod_facetoface_cancelsignup_form extends moodleform {
 
         $mform->addElement('html', $confirmmessage); // Instructions.
 
+        if (!empty($this->_customdata['showrefundnotice'])) {
+            $mform->addElement('html', html_writer::div(get_string('commercerefund', 'facetoface')));
+        }
+
         $mform->addElement('text', 'cancelreason', get_string('cancelreason', 'facetoface'), 'size="60" maxlength="255"');
         $mform->setType('cancelreason', PARAM_TEXT);
 
