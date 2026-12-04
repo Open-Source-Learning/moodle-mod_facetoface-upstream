@@ -411,6 +411,9 @@ function facetoface_delete_instance($id) {
         "sessionid in (SELECT id FROM {facetoface_sessions} WHERE facetoface = ?)",
         [$facetoface->id]
     );
+    \mod_facetoface\local\commerce\holds::release_sessions(
+        $DB->get_fieldset_select('facetoface_sessions', 'id', 'facetoface = ?', [$facetoface->id])
+    );
     $DB->delete_records('facetoface_sessions', ['facetoface' => $facetoface->id]);
     $DB->delete_records('facetoface', ['id' => $facetoface->id]);
     $DB->delete_records('event', ['modulename' => 'facetoface', 'instance' => $facetoface->id]); // Course events.
@@ -749,6 +752,7 @@ function facetoface_delete_session($session) {
         "
     );
     $DB->delete_records('facetoface_signups', ['sessionid' => $session->id]);
+    \mod_facetoface\local\commerce\holds::release_sessions([$session->id]);
     $transaction->allow_commit();
 
     return true;
@@ -4009,6 +4013,8 @@ function facetoface_delete_user_calendar_events($session, $eventtype) {
 /**
  * Confirm that a user can be added to a session.
  *
+ * Places held for an e-commerce checkout in progress count against the capacity.
+ *
  * @param class  $session Record from the facetoface_sessions table
  * @param object $context (optional) A context object (record from context table)
  * @return bool True if user can be added to session
@@ -4018,7 +4024,8 @@ function facetoface_session_has_capacity($session, $context = false) {
         return false;
     }
 
-    $signupcount = facetoface_get_num_attendees($session->id);
+    $signupcount = facetoface_get_num_attendees($session->id)
+        + \mod_facetoface\local\commerce\holds::count_held_places($session->id);
     if ($signupcount >= $session->capacity) {
         // If session is full, check if overbooking is allowed for this user.
         if (!$context || !has_capability('mod/facetoface:overbook', $context)) {

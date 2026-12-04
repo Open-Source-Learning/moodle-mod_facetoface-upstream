@@ -118,7 +118,10 @@ if ($fromform = $mform->get_data()) { // Form submitted.
     // Get signup type.
     if (!$session->datetimeknown) {
         $statuscode = MDL_F2F_STATUS_WAITLISTED;
-    } else if (facetoface_get_num_attendees($session->id) < $session->capacity) {
+    } else if (
+        facetoface_get_num_attendees($session->id)
+            + \mod_facetoface\local\commerce\holds::count_held_places($session->id) < $session->capacity
+    ) {
         // Save available.
         $statuscode = MDL_F2F_STATUS_BOOKED;
     } else {
